@@ -1,0 +1,240 @@
+--// Tool Spawner GUI with Search //-- 
+
+local player = game.Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+
+-- Cleanup old GUI
+if playerGui:FindFirstChild("ToolSpawnerGUI") then
+	playerGui.ToolSpawnerGUI:Destroy()
+end
+
+-- ScreenGui
+local gui = Instance.new("ScreenGui")
+gui.Name = "ToolSpawnerGUI"
+gui.ResetOnSpawn = false
+gui.Parent = playerGui
+
+-- MAIN FRAME
+local main = Instance.new("Frame")
+main.Size = UDim2.new(0, 300, 0, 400)
+main.Position = UDim2.new(0.5, -150, 0.5, -200)
+main.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+main.BorderSizePixel = 0
+main.Active = true
+main.Draggable = true
+main.Parent = gui
+Instance.new("UICorner", main).CornerRadius = UDim.new(0, 12)
+
+-- TITLE
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, -110, 0, 40)
+title.Position = UDim2.new(0, 10, 0, 0)
+title.BackgroundTransparency = 1
+title.Text = "🔧 Tool Spawner"
+title.TextColor3 = Color3.new(1, 1, 1)
+title.Font = Enum.Font.GothamBold
+title.TextSize = 18
+title.TextXAlignment = Enum.TextXAlignment.Left
+title.Parent = main
+
+-- CLOSE BUTTON
+local closeButton = Instance.new("TextButton")
+closeButton.Size = UDim2.new(0, 30, 0, 30)
+closeButton.Position = UDim2.new(1, -35, 0, 5)
+closeButton.BackgroundColor3 = Color3.fromRGB(180, 60, 60)
+closeButton.Text = "X"
+closeButton.TextColor3 = Color3.new(1,1,1)
+closeButton.Font = Enum.Font.GothamBold
+closeButton.TextSize = 16
+closeButton.Parent = main
+Instance.new("UICorner", closeButton).CornerRadius = UDim.new(0,6)
+
+-- REFRESH BUTTON ("R")
+local refreshButton = Instance.new("TextButton")
+refreshButton.Size = UDim2.new(0, 30, 0, 30)
+refreshButton.Position = UDim2.new(1, -70, 0, 5)
+refreshButton.BackgroundColor3 = Color3.fromRGB(60,60,60)
+refreshButton.Text = "R"
+refreshButton.TextColor3 = Color3.fromRGB(255,255,255)
+refreshButton.Font = Enum.Font.GothamBold
+refreshButton.TextSize = 16
+refreshButton.Parent = main
+Instance.new("UICorner", refreshButton).CornerRadius = UDim.new(0,6)
+
+-- SEARCH BUTTON (🔍)
+local searchButton = Instance.new("TextButton")
+searchButton.Size = UDim2.new(0, 30, 0, 30)
+searchButton.Position = UDim2.new(1, -105, 0, 5)
+searchButton.BackgroundColor3 = Color3.fromRGB(60,60,60)
+searchButton.Text = "🔍"
+searchButton.TextColor3 = Color3.fromRGB(255,255,255)
+searchButton.Font = Enum.Font.GothamBold
+searchButton.TextSize = 16
+searchButton.Parent = main
+Instance.new("UICorner", searchButton).CornerRadius = UDim.new(0,6)
+
+-- SEARCH BOX (initially hidden)
+local searchBox = Instance.new("TextBox")
+searchBox.Size = UDim2.new(1, -20, 0, 30)
+searchBox.Position = UDim2.new(0, 10, 0, 45)
+searchBox.PlaceholderText = "Search tools..."
+searchBox.Text = ""
+searchBox.Visible = false
+searchBox.BackgroundColor3 = Color3.fromRGB(50,50,50)
+searchBox.TextColor3 = Color3.new(1,1,1)
+searchBox.Font = Enum.Font.Gotham
+searchBox.TextSize = 16
+searchBox.Parent = main
+Instance.new("UICorner", searchBox).CornerRadius = UDim.new(0,6)
+
+-- SCROLLING FRAME
+local scrollingFrame = Instance.new("ScrollingFrame")
+scrollingFrame.Size = UDim2.new(1, -20, 1, -120)
+scrollingFrame.Position = UDim2.new(0, 10, 0, 80)
+scrollingFrame.CanvasSize = UDim2.new(0, 0, 0, 0)
+scrollingFrame.ScrollBarThickness = 6
+scrollingFrame.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+scrollingFrame.BorderSizePixel = 0
+scrollingFrame.Parent = main
+Instance.new("UICorner", scrollingFrame).CornerRadius = UDim.new(0, 10)
+
+local uiList = Instance.new("UIListLayout", scrollingFrame)
+uiList.Padding = UDim.new(0,5)
+
+-- SPAWN BUTTON
+local spawnButton = Instance.new("TextButton")
+spawnButton.Size = UDim2.new(1, -20, 0, 40)
+spawnButton.Position = UDim2.new(0,10,1,-50)
+spawnButton.BackgroundColor3 = Color3.fromRGB(60,150,80)
+spawnButton.Text = "Spawn Selected Tool"
+spawnButton.TextColor3 = Color3.new(1,1,1)
+spawnButton.Font = Enum.Font.GothamBold
+spawnButton.TextSize = 16
+spawnButton.Parent = main
+Instance.new("UICorner", spawnButton).CornerRadius = UDim.new(0,8)
+
+-- OPEN BUTTON
+local openButton = Instance.new("TextButton")
+openButton.Size = UDim2.new(0,150,0,40)
+openButton.Position = UDim2.new(1,-160,1,-50)
+openButton.BackgroundColor3 = Color3.fromRGB(60,120,200)
+openButton.Text = "Open Tool Spawner"
+openButton.TextColor3 = Color3.new(1,1,1)
+openButton.Font = Enum.Font.GothamBold
+openButton.TextSize = 14
+openButton.Visible = false
+openButton.Parent = gui
+Instance.new("UICorner", openButton).CornerRadius = UDim.new(0,8)
+
+-- SELECTED TOOL
+local selectedTool = nil
+local toolButtons = {}
+
+-- FUNCTION TO POPULATE TOOLS
+local function populateTools()
+	-- Clear old buttons
+	for _, child in ipairs(scrollingFrame:GetChildren()) do
+		if child:IsA("TextButton") then child:Destroy() end
+	end
+	toolButtons = {}
+
+	local seenTools = {} -- prevent duplicates
+
+	-- Scan Workspace
+	for _, obj in ipairs(workspace:GetDescendants()) do
+		if obj:IsA("Tool") and not seenTools[obj.Name] then
+			seenTools[obj.Name] = obj
+		end
+	end
+
+	-- Scan all players' Backpacks and StarterGear
+	for _, plr in ipairs(game.Players:GetPlayers()) do
+		if plr.Backpack then
+			for _, t in ipairs(plr.Backpack:GetChildren()) do
+				if t:IsA("Tool") and not seenTools[t.Name] then
+					seenTools[t.Name] = t
+				end
+			end
+		end
+		if plr:FindFirstChild("StarterGear") then
+			for _, t in ipairs(plr.StarterGear:GetChildren()) do
+				if t:IsA("Tool") and not seenTools[t.Name] then
+					seenTools[t.Name] = t
+				end
+			end
+		end
+	end
+
+	-- Create buttons for tools
+	for name, tool in pairs(seenTools) do
+		local btn = Instance.new("TextButton")
+		btn.Size = UDim2.new(1,-10,0,30)
+		btn.BackgroundColor3 = Color3.fromRGB(55,55,55)
+		btn.Text = name
+		btn.TextColor3 = Color3.new(1,1,1)
+		btn.Font = Enum.Font.Gotham
+		btn.TextSize = 14
+		btn.Parent = scrollingFrame
+		Instance.new("UICorner", btn).CornerRadius = UDim.new(0,6)
+		
+		btn.MouseButton1Click:Connect(function()
+			for _, other in ipairs(scrollingFrame:GetChildren()) do
+				if other:IsA("TextButton") then
+					other.BackgroundColor3 = Color3.fromRGB(55,55,55)
+				end
+			end
+			btn.BackgroundColor3 = Color3.fromRGB(80,80,120)
+			selectedTool = tool
+		end)
+		table.insert(toolButtons, btn)
+	end
+
+	-- Adjust canvas
+	local listLayout = scrollingFrame:FindFirstChildOfClass("UIListLayout")
+	if listLayout then
+		scrollingFrame.CanvasSize = UDim2.new(0,0,0,listLayout.AbsoluteContentSize.Y+10)
+	end
+end
+
+-- FILTER FUNCTION
+local function filterTools(query)
+	for _, btn in ipairs(toolButtons) do
+		if string.find(string.lower(btn.Text), string.lower(query)) then
+			btn.Visible = true
+		else
+			btn.Visible = false
+		end
+	end
+end
+
+-- BUTTON CONNECTIONS
+spawnButton.MouseButton1Click:Connect(function()
+	if selectedTool and selectedTool:IsA("Tool") then
+		local clone = selectedTool:Clone()
+		clone.Parent = player.Backpack
+	end
+end)
+
+refreshButton.MouseButton1Click:Connect(populateTools)
+searchButton.MouseButton1Click:Connect(function()
+	searchBox.Visible = not searchBox.Visible
+	if searchBox.Visible then
+		searchBox:CaptureFocus()
+	end
+end)
+
+searchBox:GetPropertyChangedSignal("Text"):Connect(function()
+	filterTools(searchBox.Text)
+end)
+
+closeButton.MouseButton1Click:Connect(function()
+	main.Visible = false
+	openButton.Visible = true
+end)
+openButton.MouseButton1Click:Connect(function()
+	main.Visible = true
+	openButton.Visible = false
+end)
+
+-- INITIAL POPULATE
+populateTools()
